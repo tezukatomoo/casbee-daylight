@@ -1,0 +1,1050 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CASBEE 昼光率・立体角投射率 評価ツール</title>
+<style>
+  :root {
+    --c1: #d94c4c;  /* Level 1 (red) */
+    --c2: #e89a4c;  /* Level 2 (orange) */
+    --c3: #e8c84c;  /* Level 3 (yellow) */
+    --c4: #8cc46e;  /* Level 4 (light green) */
+    --c5: #3aa856;  /* Level 5 (green) */
+    --bg: #f6f7f9;
+    --panel: #ffffff;
+    --line: #e2e6ec;
+    --ink: #1d2530;
+    --muted: #6b7785;
+    --accent: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Yu Gothic UI", "Hiragino Sans", "Meiryo", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.5;
+  }
+  header {
+    background: linear-gradient(135deg, #1e3a5f 0%, #2563eb 100%);
+    color: white;
+    padding: 16px 24px;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header .sub { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+  .unit-type-bar {
+    background: white;
+    border-bottom: 2px solid var(--accent);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+  }
+  .unit-type-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    flex-shrink: 0;
+    letter-spacing: 0.05em;
+  }
+  #unitType {
+    flex: 1;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    border: none;
+    outline: none;
+    padding: 6px 10px;
+    background: transparent;
+    border-bottom: 2px solid transparent;
+    transition: border-color 0.15s;
+    font-family: inherit;
+  }
+  #unitType:focus { border-bottom-color: var(--accent); background: #fafbfc; }
+  #unitType::placeholder { color: #c0c7d2; font-weight: 400; }
+  .container {
+    max-width: 1100px;
+    margin: 16px auto;
+    padding: 0 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    gap: 16px;
+  }
+  @media (max-width: 880px) {
+    .container { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 16px;
+  }
+  h2 { font-size: 14px; margin: 0 0 12px; color: var(--ink); border-bottom: 2px solid var(--line); padding-bottom: 6px; }
+  .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; margin-bottom: 8px; }
+  label.field { flex: 1 1 200px; display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
+  label.field input[type="number"] {
+    margin-top: 4px;
+    padding: 6px 8px;
+    font-size: 14px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: white;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  label.field .unit { color: var(--muted); font-size: 11px; }
+  .seg {
+    display: inline-flex;
+    background: #eef1f5;
+    border-radius: 6px;
+    padding: 2px;
+    margin-bottom: 12px;
+  }
+  .seg input { display: none; }
+  .seg label {
+    padding: 6px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 4px;
+    color: var(--muted);
+    transition: 0.15s;
+  }
+  .seg input:checked + label {
+    background: white;
+    color: var(--ink);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+    font-weight: 600;
+  }
+  .result-card {
+    background: linear-gradient(135deg, #fff5f5 0%, #fee2e2 100%);
+    border: 3px solid #dc2626;
+    border-radius: 10px;
+    padding: 18px 16px;
+    text-align: center;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 8px rgba(220, 38, 38, 0.18), inset 0 0 0 1px rgba(220, 38, 38, 0.15);
+    position: relative;
+  }
+  .result-card::before {
+    content: "評価結果";
+    position: absolute;
+    top: -10px;
+    left: 14px;
+    background: #dc2626;
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 10px;
+    border-radius: 3px;
+    letter-spacing: 0.08em;
+  }
+  .result-card .value {
+    font-size: 40px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    color: #991b1b;
+    line-height: 1.05;
+  }
+  .result-card .unit-label { font-size: 14px; color: #7f1d1d; font-weight: 600; }
+  .result-card .level-badge {
+    display: inline-block;
+    margin-top: 8px;
+    padding: 4px 14px;
+    border-radius: 999px;
+    font-weight: 700;
+    font-size: 14px;
+    color: white;
+  }
+  .scale-wrap {
+    margin: 16px 0 8px;
+    user-select: none;
+  }
+  .scale-bar {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    height: 36px;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08);
+  }
+  .scale-seg {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 700;
+    font-size: 13px;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+  }
+  .scale-labels {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    padding-top: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .scale-marker-track {
+    position: relative;
+    height: 26px;
+    margin-top: 2px;
+  }
+  .scale-marker {
+    position: absolute;
+    transform: translateX(-50%);
+    text-align: center;
+    transition: left 0.4s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  .scale-marker .arrow {
+    width: 0; height: 0;
+    border-left: 9px solid transparent;
+    border-right: 9px solid transparent;
+    border-bottom: 12px solid var(--ink);
+    margin: 0 auto;
+  }
+  .scale-marker .val {
+    background: var(--ink);
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 3px;
+    margin-top: 2px;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .breakdown {
+    font-size: 12px;
+    background: #fafbfc;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-top: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .breakdown table { width: 100%; border-collapse: collapse; }
+  .breakdown th, .breakdown td { padding: 4px 6px; text-align: right; border-bottom: 1px dashed var(--line); }
+  .breakdown th:first-child, .breakdown td:first-child { text-align: left; }
+  .breakdown tfoot td { font-weight: 700; border-top: 2px solid var(--ink); border-bottom: none; }
+  .formula {
+    font-family: "Cambria Math", "Times New Roman", serif;
+    font-style: italic;
+    font-size: 13px;
+    background: #f3f5f8;
+    padding: 6px 10px;
+    border-radius: 4px;
+    display: inline-block;
+    margin: 4px 0;
+  }
+  details { margin-top: 8px; }
+  summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--accent);
+    padding: 4px 0;
+  }
+  .diagram-wrap {
+    background: #fafbfc;
+    border: 1px dashed var(--line);
+    border-radius: 6px;
+    padding: 8px;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    min-height: 320px;
+  }
+  .diagram-svg-frame {
+    flex: 1 1 0;
+    position: relative;
+    min-height: 200px;
+  }
+  .diagram-svg-frame > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .diagram-wrap > .note {
+    flex-shrink: 0;
+    margin-top: 6px;
+  }
+  /* Left panel: stretch diagram to fill available vertical space */
+  .container > .panel:first-child { display: flex; flex-direction: column; }
+  .container > .panel:first-child > #solid-inputs { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .container > .panel:first-child #solid-inputs > .diagram-wrap {
+    flex: 1 1 0;
+    margin-bottom: 0;
+    min-height: 0;
+  }
+  .note { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .level-1 { background: var(--c1); }
+  .level-2 { background: var(--c2); }
+  .level-3 { background: var(--c3); }
+  .level-4 { background: var(--c4); }
+  .level-5 { background: var(--c5); }
+  .out-of-range { color: var(--c1); font-weight: 700; }
+  footer {
+    text-align: center;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 16px;
+  }
+  .print-button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+  }
+  .print-button:hover { background: #1d4ed8; }
+  .print-button--top {
+    flex-shrink: 0;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
+  }
+  .print-button--top:hover { background: #1d4ed8; transform: translateY(-1px); transition: 0.15s; }
+  @media print {
+    @page { size: A4 landscape; margin: 6mm 8mm; }
+    html, body { height: auto; background: white; font-size: 11px; line-height: 1.35; }
+    * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+
+    /* Header */
+    header { background: #1e3a5f !important; padding: 4px 12px; }
+    header h1 { font-size: 14px; }
+    header .sub { font-size: 10px; }
+
+    /* Unit type bar */
+    .unit-type-bar {
+      border-bottom: 1.5px solid #1e3a5f;
+      padding: 3px 12px;
+      box-shadow: none;
+    }
+    #unitType { font-size: 18px; padding: 1px 4px; }
+    #unitType::placeholder { color: transparent; }
+
+    /* Hide interactive UI */
+    .print-button { display: none !important; }
+    footer { display: none; }
+
+    /* Two-column container, compact */
+    .container {
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      max-width: none;
+      margin: 4px;
+      padding: 0;
+    }
+    .panel {
+      break-inside: avoid;
+      box-shadow: none;
+      padding: 7px 9px;
+      border-radius: 4px;
+    }
+    /* Keep left-panel flex stretching in print so diagram fills available height */
+    .diagram-wrap { min-height: 0; }
+    .diagram-svg-frame { min-height: 0; }
+
+    h2 { font-size: 11px; margin: 0 0 4px; padding-bottom: 2px; }
+    .seg { padding: 1px; margin-bottom: 5px; }
+    .seg label { padding: 2px 7px; font-size: 10px; }
+    .row { gap: 6px; margin-bottom: 4px; }
+    label.field { font-size: 10px; flex: 1 1 90px; }
+    label.field input[type="number"] {
+      padding: 2px 4px; font-size: 11px; margin-top: 1px;
+    }
+    label.field .unit { font-size: 9px; }
+    .diagram-wrap, .chart-wrap { padding: 3px; margin-top: 3px; }
+    /* #diagram height controlled by flex in left panel; #chart fixed */
+    #chart { width: 100%; height: 60mm; display: block; }
+    .note { font-size: 9px; margin-top: 2px; line-height: 1.3; }
+
+    /* Result card - emphasized red border */
+    .result-card {
+      padding: 8px 8px;
+      margin-bottom: 5px;
+      border: 2.5px solid #dc2626 !important;
+      box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.12) !important;
+    }
+    .result-card::before { font-size: 9px; padding: 1px 7px; top: -8px; }
+    .result-card .value { font-size: 28px; line-height: 1; }
+    .result-card .unit-label { font-size: 10px; }
+    .result-card .level-badge { font-size: 11px; padding: 2px 9px; margin-top: 3px; }
+
+    /* Scale bar */
+    .scale-wrap { margin: 5px 0; }
+    #scaleHeader { font-size: 9px !important; margin-bottom: 2px !important; }
+    .scale-bar { height: 18px; }
+    .scale-seg { font-size: 10px; }
+    .scale-labels { font-size: 9px; padding-top: 1px; }
+    .scale-marker-track { height: 20px; margin-top: 0; }
+    .scale-marker .arrow {
+      border-left-width: 6px; border-right-width: 6px; border-bottom-width: 9px;
+    }
+    .scale-marker .val { font-size: 9px; padding: 1px 4px; }
+
+    /* Breakdown */
+    .breakdown { padding: 5px 7px; font-size: 10px; margin-top: 5px; }
+    .breakdown th, .breakdown td { padding: 2px 4px; }
+    .formula { font-size: 10px; padding: 3px 6px; margin: 2px 0; }
+    details summary { font-size: 10px; padding: 2px 0; }
+
+    /* Hide descriptive note above diagram (saves a row) */
+    #solid-inputs > .note:first-of-type { display: none; }
+
+    /* Force break-avoidance */
+    .panel, .breakdown, .chart-wrap, .diagram-wrap, .result-card { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>CASBEE 昼光率・立体角投射率 評価ツール</h1>
+  <div class="sub">CASBEE-建築 (新築) / Q1 室内環境 - 3.1 光・視環境 - 3.1.1 昼光 準拠</div>
+</header>
+
+<div class="unit-type-bar">
+  <label for="unitType" class="unit-type-label">住戸タイプ</label>
+  <input type="text" id="unitType" placeholder="例：A タイプ / 70A 北東角住戸 など" autocomplete="off">
+  <button class="print-button print-button--top" onclick="window.print()" title="Ctrl+P でも開けます">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-2px;margin-right:4px"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+    印刷 / PDF保存
+  </button>
+</div>
+
+<div class="container">
+
+  <!-- LEFT: INPUTS -->
+  <div class="panel">
+    <h2>① 窓構成</h2>
+    <div class="seg">
+      <input type="radio" name="winType" id="w_one" value="one" checked>
+      <label for="w_one">片側窓</label>
+      <input type="radio" name="winType" id="w_two" value="two">
+      <label for="w_two">両面窓 (2方向以上)</label>
+    </div>
+
+    <div id="solid-inputs">
+      <h2>② 寸法入力 [m]</h2>
+      <div class="note" style="margin-bottom:8px; line-height:1.6">
+        <b>観測点の垂線の足</b>を基準に、窓の<b>左側幅 b<sub>L</sub></b> と <b>右側幅 b<sub>R</sub></b> を独立に入力します。<br>
+        足が窓の外側にある場合は、片方を <b>負の値</b> で入力してください (左外側ならb<sub>L</sub>を負、右外側ならb<sub>R</sub>を負)。
+      </div>
+      <div class="row">
+        <label class="field">左側幅 b<sub>L</sub>
+          <input type="number" id="bL" value="0.8" step="0.05">
+        </label>
+        <label class="field">右側幅 b<sub>R</sub>
+          <input type="number" id="bR" value="0.5" step="0.05">
+        </label>
+        <label class="field">観測点〜窓距離 d <span class="unit">水平距離</span>
+          <input type="number" id="d" value="2.5" step="0.1" min="0.1">
+        </label>
+      </div>
+      <div class="row">
+        <label class="field">窓下端 (床上) <span class="unit">sill</span>
+          <input type="number" id="ySill" value="0.75" step="0.05" min="0">
+        </label>
+        <label class="field">建具H寸法 <span class="unit">開口高さ</span>
+          <input type="number" id="winH" value="1.55" step="0.05" min="0.1">
+        </label>
+        <label class="field">観測点 床上高さ <span class="unit">机上=0.75</span>
+          <input type="number" id="yEye" value="0.75" step="0.05" min="0">
+        </label>
+      </div>
+      <div class="diagram-wrap">
+        <div class="diagram-svg-frame">
+          <svg id="diagram" viewBox="0 0 460 440" preserveAspectRatio="xMidYMid meet"></svg>
+        </div>
+        <div class="note">※ 観測点は通常、窓と反対側の最深点・床上0.75mに設定 (CASBEEマニュアル参照)<br>
+          ※ 初期値は CASBEEマニュアル p.64 の例題 (b<sub>L</sub>=0.8, b<sub>R</sub>=0.5, d=2.5, h=1.55) を表示</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: RESULTS -->
+  <div class="panel">
+    <div class="result-card">
+      <div class="value" id="resultValue">—</div>
+      <div class="unit-label" id="resultLabel">立体角投射率 [%]</div>
+      <div class="level-badge" id="levelBadge">—</div>
+    </div>
+
+    <div class="scale-wrap">
+      <div id="scaleHeader" style="font-size:12px; color:var(--muted); margin-bottom:4px">
+        CASBEE評価レベル (片側窓・立体角投射率基準)
+      </div>
+      <div class="scale-bar">
+        <div class="scale-seg level-1">L1</div>
+        <div class="scale-seg level-2">L2</div>
+        <div class="scale-seg level-3">L3</div>
+        <div class="scale-seg level-4">L4</div>
+        <div class="scale-seg level-5">L5</div>
+      </div>
+      <div class="scale-labels" id="scaleLabels">
+        <div>&lt; 0.5</div>
+        <div>0.5–0.75</div>
+        <div>0.75–1.0</div>
+        <div>1.0–1.25</div>
+        <div>≥ 1.25</div>
+      </div>
+      <div class="scale-marker-track">
+        <div class="scale-marker" id="marker" style="left:0%">
+          <div class="arrow"></div>
+          <div class="val" id="markerVal">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="breakdown" id="breakdown">
+      <div style="font-weight:600; margin-bottom:4px">計算過程 (4分割積算)</div>
+      <div class="formula">U(b,h,d) = 100/π × { ½·atan(b/d) − d/(2√(d²+h²))·atan(b/√(d²+h²)) }</div>
+      <table id="breakdownTable">
+        <thead>
+          <tr><th>区画</th><th>b [m]</th><th>h [m]</th><th>b/d</th><th>h/d</th><th>U [%]</th></tr>
+        </thead>
+        <tbody id="breakdownBody"></tbody>
+        <tfoot>
+          <tr><td colspan="5">合計 立体角投射率 U</td><td id="breakdownTotal">—</td></tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <div class="chart-wrap" id="chartWrap">
+      <div style="font-weight:600; margin: 10px 0 4px; font-size:13px">立体角投射率図 (山内チャート)</div>
+      <div style="font-size:11px; color:var(--muted); margin-bottom:6px">
+        横軸 b/d、縦軸 h/d。等値線は1区画あたりの立体角投射率 U [%]。●が今回の計算区画の位置。
+      </div>
+      <svg id="chart" viewBox="0 0 460 360" width="100%" preserveAspectRatio="xMidYMid meet"
+           style="background:white; border:1px solid var(--line); border-radius:6px"></svg>
+      <div class="note">※ 山内チャートは CASBEE-建築(新築) 解説書 p.64 図を計算式から再現。
+        各区画の (b/d, h/d) を読み取り、対応する U 値を曲線から内挿することで全体の立体角投射率を求めます。</div>
+    </div>
+
+    <details>
+      <summary>判定基準を表示 (CASBEEマニュアル抜粋)</summary>
+      <div class="breakdown" style="margin-top:6px">
+        <table>
+          <thead><tr><th>レベル</th><th>昼光率 [%]</th><th>立体角投射率(片側窓) [%]</th><th>立体角投射率(両面窓) [%]</th></tr></thead>
+          <tbody>
+            <tr><td>L1</td><td>&lt; 1.0</td><td>&lt; 0.5</td><td>&lt; 0.5</td></tr>
+            <tr><td>L2</td><td>1.0–1.5</td><td>0.5–0.75</td><td>0.5–1.0</td></tr>
+            <tr><td>L3</td><td>1.5–2.0</td><td>0.75–1.0</td><td>1.0–1.5</td></tr>
+            <tr><td>L4</td><td>2.0–2.5</td><td>1.0–1.25</td><td>1.5–2.0</td></tr>
+            <tr><td>L5</td><td>≥ 2.5</td><td>≥ 1.25</td><td>≥ 2.0</td></tr>
+          </tbody>
+        </table>
+        <div class="note">※ レベル3が標準。レベル1は基準を著しく下回るため使用回避が望ましい。</div>
+      </div>
+    </details>
+  </div>
+</div>
+
+<footer>
+  立体角投射率は CASBEE-建築(新築) 解説書 p.62-65 の式に基づく。
+  4分割積算法により観測点の壁面への垂線の足を基準に計算します。
+</footer>
+
+<script>
+'use strict';
+
+// ===== Boundaries =====
+const BOUNDARIES = {
+  solid_one:   [0.5, 0.75, 1.0, 1.25],   // % 立体角投射率 (片側窓)
+  solid_two:   [0.5, 1.0, 1.5, 2.0],     // % 立体角投射率 (両面窓)
+};
+
+// ===== Core formula =====
+// U for rectangle [0,b] x [0,h] on plane y=d, receiver at origin (horizontal, normal=+z)
+// returns 立体角投射率 [%]
+function U_corner(b, h, d) {
+  if (b <= 1e-9 || h <= 1e-9 || d <= 1e-9) return 0;
+  const omega = 0.5 * Math.atan(b/d) - (d / (2*Math.sqrt(d*d + h*h))) * Math.atan(b / Math.sqrt(d*d + h*h));
+  return omega / Math.PI * 100;
+}
+
+// Compute U for window divided by perpendicular foot at origin
+// xLeft, xRight: horizontal extents (signed; foot at x=0)
+// yBot, yTop: vertical extents from receiver level (positive = above)
+// d: distance to wall plane
+function compute_U(xLeft, xRight, yBot, yTop, d) {
+  // Clip vertical to receiver level (light from below desk doesn't contribute)
+  const yT = Math.max(0, yTop);
+  const yB = Math.max(0, yBot);
+  if (yT <= yB) return { total: 0, parts: [] };
+
+  // Split horizontally at x=0 (perpendicular foot)
+  const segs = [];  // each: {sign:+1, b: positive width, label}
+  if (xLeft >= 0) {
+    // both right of foot: contribution = U(xRight) - U(xLeft) (on same side)
+    segs.push({ side:'right', from: xLeft, to: xRight });
+  } else if (xRight <= 0) {
+    segs.push({ side:'left', from: -xRight, to: -xLeft });
+  } else {
+    segs.push({ side:'left',  from: 0, to: -xLeft });
+    segs.push({ side:'right', from: 0, to: xRight });
+  }
+
+  // For each horizontal seg, compute contribution.
+  // Each U_corner(b,h,d) is for a rectangle [0,b]×[0,h] anchored at foot.
+  // Strip [from..to] × [yB..yT] = U(to,yT) − U(from,yT) − U(to,yB) + U(from,yB)
+  // We expand this into "elementary corner-rectangles" (anchored at foot) for transparent display:
+  //   • "+" rectangles: (to, yT) and (from, yB)
+  //   • "−" rectangles: (from, yT) and (to, yB)
+  // For the typical case yB=0 (window starts at receiver level), this collapses to:
+  //   strip = U(to, yT) − U(from, yT)  (2 rectangles, only one if from=0)
+  const parts = [];
+  let total = 0;
+  let idx = 0;
+  for (const s of segs) {
+    const sideLabel = s.side === 'left' ? '左側' : '右側';
+    idx++;
+    const groupId = idx;
+    const elems = [];
+
+    function addElem(b, h, sign) {
+      if (b <= 1e-9 || h <= 1e-9) return;
+      const u = U_corner(b, h, d);
+      elems.push({ b, h, u, sign });
+    }
+    // Decompose strip into corner rectangles
+    addElem(s.to,   yT, +1);
+    addElem(s.from, yT, -1);
+    addElem(s.to,   yB, -1);
+    addElem(s.from, yB, +1);
+
+    const u_seg = elems.reduce((a, e) => a + e.sign * e.u, 0);
+    total += u_seg;
+
+    if (elems.length === 1) {
+      // Simple case: foot is inside window horizontally and window starts at receiver level
+      const e = elems[0];
+      parts.push({
+        groupId, sideLabel,
+        kind: 'simple',
+        label: `区画${groupId} (${sideLabel})`,
+        b: e.b, h: e.h,
+        bd_num: e.b / d, hd_num: e.h / d,
+        bd: (e.b/d).toFixed(3), hd: (e.h/d).toFixed(3),
+        u: u_seg,
+      });
+    } else {
+      // Strip case: show as a calculation (sum of signed corner-rectangles)
+      parts.push({
+        groupId, sideLabel,
+        kind: 'composite',
+        label: `区画${groupId} (${sideLabel}・差分)`,
+        elems: elems.map((e, i) => ({
+          subLabel: `${e.sign>0?'+':'−'}U(${e.b.toFixed(2)}, ${e.h.toFixed(2)})`,
+          b: e.b, h: e.h,
+          bd_num: e.b / d, hd_num: e.h / d,
+          bd: (e.b/d).toFixed(3), hd: (e.h/d).toFixed(3),
+          u: e.u, sign: e.sign,
+        })),
+        u: u_seg,
+      });
+    }
+  }
+  return { total, parts };
+}
+
+// ===== Level determination =====
+function level(value, boundaries) {
+  for (let i = 0; i < boundaries.length; i++) {
+    if (value < boundaries[i]) return i + 1;
+  }
+  return 5;
+}
+
+// Position on scale (0..100%)
+function scalePosition(value, boundaries) {
+  // 5 segments. Map value to its segment, then position within segment.
+  const lvl = level(value, boundaries);
+  const segWidth = 100 / 5;
+  const lo = lvl === 1 ? 0 : boundaries[lvl - 2];
+  // For segment width, use boundary span; for L1 anchor at 0, for L5 cap at 2x last span beyond
+  let hi;
+  if (lvl === 5) {
+    // Visual cap: if value >> last boundary, clamp to right edge
+    const lastSpan = boundaries[3] - boundaries[2];
+    hi = boundaries[3] + lastSpan * 1.5;
+  } else if (lvl === 1) {
+    // For L1, low boundary is 0
+    hi = boundaries[0];
+  } else {
+    hi = boundaries[lvl - 1];
+  }
+  const ratio = Math.max(0, Math.min(1, (value - lo) / (hi - lo)));
+  return ((lvl - 1) + ratio) * segWidth;
+}
+
+// ===== UI =====
+const $ = (id) => document.getElementById(id);
+
+function getInputs() {
+  const ySill = +$('ySill').value;
+  const winH = +$('winH').value;
+  return {
+    winType: document.querySelector('input[name="winType"]:checked').value,
+    bL: +$('bL').value,
+    bR: +$('bR').value,
+    ySill: ySill,
+    winH: winH,
+    yHead: ySill + winH,   // 窓上端 (床上) = 窓下端 + 建具H寸法
+    d: +$('d').value,
+    yEye: +$('yEye').value,
+  };
+}
+
+function updateUI() {
+  const v = getInputs();
+
+  // Compute via 4-rectangle decomposition
+  // Foot at origin. Window left edge at -bL, right edge at +bR
+  // (negative bL = window's left edge is to the right of foot → foot is OUTSIDE window on the left)
+  const xLeft  = -v.bL;
+  const xRight =  v.bR;
+  const yBot = v.ySill - v.yEye;
+  const yTop = v.yHead - v.yEye;
+  const res = compute_U(xLeft, xRight, yBot, yTop, v.d);
+  const value = res.total;
+  const boundaries = v.winType === 'one' ? BOUNDARIES.solid_one : BOUNDARIES.solid_two;
+  const scaleLabel = `CASBEE評価レベル (${v.winType==='one'?'片側窓':'両面窓'}・立体角投射率基準)`;
+  const resultLabel = '立体角投射率 U [%]';
+  const scaleLabelsHTML = v.winType === 'one'
+    ? ['< 0.5', '0.5–0.75', '0.75–1.0', '1.0–1.25', '≥ 1.25']
+    : ['< 0.5', '0.5–1.0',  '1.0–1.5',  '1.5–2.0',  '≥ 2.0'];
+  renderBreakdown(res);
+  drawDiagram(v, res);
+  drawChart(res);
+
+  // Result card
+  $('resultValue').textContent = isFinite(value) ? value.toFixed(2) : '—';
+  $('resultLabel').textContent = resultLabel;
+
+  const lvl = level(value, boundaries);
+  $('levelBadge').textContent = `Level ${lvl} / 5`;
+  $('levelBadge').className = 'level-badge level-' + lvl;
+  $('levelBadge').style.background = `var(--c${lvl})`;
+
+  // Scale
+  $('scaleHeader').textContent = scaleLabel;
+  $('scaleLabels').innerHTML = scaleLabelsHTML.map(s => `<div>${s}</div>`).join('');
+  const pos = scalePosition(value, boundaries);
+  $('marker').style.left = pos + '%';
+  $('markerVal').textContent = isFinite(value) ? value.toFixed(2) + ' %' : '—';
+}
+
+function renderBreakdown(res) {
+  const tbody = $('breakdownBody');
+  const rows = [];
+  for (const p of res.parts) {
+    if (p.kind === 'simple') {
+      rows.push(`<tr><td>${p.label}</td><td>${p.b.toFixed(2)}</td><td>${p.h.toFixed(2)}</td><td>${p.bd}</td><td>${p.hd}</td><td>${p.u.toFixed(3)}</td></tr>`);
+    } else {
+      // composite: parent row showing net result, plus child rows for each elementary rectangle
+      rows.push(`<tr style="background:#f3f5f8"><td colspan="5"><b>${p.label}</b> &nbsp;<span style="color:var(--muted); font-weight:normal">(差分計算)</span></td><td><b>${p.u.toFixed(3)}</b></td></tr>`);
+      for (const e of p.elems) {
+        rows.push(`<tr><td style="padding-left:18px; color:#444">${e.subLabel}</td><td>${e.b.toFixed(2)}</td><td>${e.h.toFixed(2)}</td><td>${e.bd}</td><td>${e.hd}</td><td>${(e.sign>0?'+':'−')}${e.u.toFixed(3)}</td></tr>`);
+      }
+    }
+  }
+  tbody.innerHTML = rows.join('') || `<tr><td colspan="6" style="text-align:center; color:var(--muted)">窓が観測点高さより下にあるか、寸法が不正です</td></tr>`;
+  $('breakdownTotal').textContent = res.total.toFixed(3) + ' %';
+}
+
+// ===== Diagram (vertical stack: side view on top, plan view on bottom) =====
+function drawDiagram(v, res) {
+  const svg = $('diagram');
+  const W = 460, H = 440;
+  const pad = 12;
+  const fullW = W - pad*2;
+  const halfH = (H - pad*3) / 2;
+  // top: side view
+  const sx = pad, sy = pad;
+  // bottom: plan view
+  const tx = pad, ty = pad*2 + halfH;
+
+  // Side view scale (y vertical real-space, x horizontal real-space)
+  const yMax = Math.max(v.yHead, v.yEye, 2.5) * 1.15;
+  const xMaxS = Math.max(v.d, 1) * 1.15;
+  const sPlotH = halfH - 16;  // leave space for title at top
+  const sScaleY = sPlotH / yMax;
+  const sScaleX = (fullW - 60) / xMaxS;  // leave margin on right for labels
+
+  // Plan view scale
+  const tDepth = Math.max(v.d, 1) * 1.15;
+  const totalSpan = Math.max(Math.abs(v.bL), 0.1) + Math.max(Math.abs(v.bR), 0.1);
+  const tWidth = Math.max(totalSpan * 1.6, 1.0);
+  const tPlotH = halfH - 16;
+  const tScaleY = tPlotH / tDepth;
+  const tScaleX = (fullW - 20) / tWidth;
+
+  function sideY(yReal) { return sy + 14 + sPlotH - yReal * sScaleY; }
+  function sideX(xReal) { return sx + 30 + xReal * sScaleX; }
+  function topX(xReal)  { return tx + fullW/2 + xReal * tScaleX; }
+  function topY(zReal)  { return ty + 14 + tPlotH - zReal * tScaleY; }
+
+  const parts = [];
+
+  // === Side view (top) ===
+  parts.push(`<g>`);
+  // background panel
+  parts.push(`<rect x="${sx}" y="${sy}" width="${fullW}" height="${halfH}" fill="#fcfdfe" stroke="#dde3eb" stroke-width="0.6" rx="3"/>`);
+  // title
+  parts.push(`<text x="${sx+8}" y="${sy+15}" font-size="13" fill="#1d2530" font-weight="700">立面 (側面図)</text>`);
+  // floor & wall
+  parts.push(`<line x1="${sideX(0)}" y1="${sideY(0)}" x2="${sideX(xMaxS)}" y2="${sideY(0)}" stroke="#555" stroke-width="1.4"/>`);
+  parts.push(`<line x1="${sideX(v.d)}" y1="${sideY(0)}" x2="${sideX(v.d)}" y2="${sy+14}" stroke="#555" stroke-width="1.4"/>`);
+  // floor hatch
+  for (let i = 0; i < 12; i++) {
+    const fx = sideX(0) + i * (sideX(xMaxS) - sideX(0)) / 12;
+    parts.push(`<line x1="${fx}" y1="${sideY(0)}" x2="${fx-4}" y2="${sideY(0)+5}" stroke="#999" stroke-width="0.5"/>`);
+  }
+  // window
+  const wTop = sideY(v.yHead), wBot = sideY(v.ySill);
+  parts.push(`<rect x="${sideX(v.d)-4}" y="${wTop}" width="8" height="${wBot - wTop}" fill="#7cb9e8" stroke="#1e6091" stroke-width="1"/>`);
+  // observer
+  parts.push(`<circle cx="${sideX(0)}" cy="${sideY(v.yEye)}" r="5" fill="#d94c4c" stroke="white" stroke-width="1.5"/>`);
+  parts.push(`<line x1="${sideX(0)}" y1="${sideY(v.yEye)}" x2="${sideX(0)}" y2="${sideY(0)}" stroke="#d94c4c" stroke-dasharray="3 3" stroke-width="1"/>`);
+  // sight lines to window
+  parts.push(`<line x1="${sideX(0)}" y1="${sideY(v.yEye)}" x2="${sideX(v.d)}" y2="${wTop}" stroke="#aaa" stroke-dasharray="4 3" stroke-width="0.8"/>`);
+  parts.push(`<line x1="${sideX(0)}" y1="${sideY(v.yEye)}" x2="${sideX(v.d)}" y2="${wBot}" stroke="#aaa" stroke-dasharray="4 3" stroke-width="0.8"/>`);
+  // perpendicular foot line (eye level horizontal)
+  parts.push(`<line x1="${sideX(0)}" y1="${sideY(v.yEye)}" x2="${sideX(v.d)}" y2="${sideY(v.yEye)}" stroke="#2563eb" stroke-dasharray="5 3" stroke-width="1"/>`);
+  parts.push(`<circle cx="${sideX(v.d)}" cy="${sideY(v.yEye)}" r="3.5" fill="#2563eb" stroke="white" stroke-width="1"/>`);
+  // labels
+  parts.push(`<text x="${sideX(0)+8}" y="${sideY(v.yEye)-8}" font-size="11" fill="#d94c4c" font-weight="700">観測点 ${v.yEye}m</text>`);
+  parts.push(`<text x="${sideX(v.d/2)}" y="${sideY(v.yEye)-5}" font-size="11" fill="#2563eb" text-anchor="middle" font-weight="600">d = ${v.d} m</text>`);
+  parts.push(`<text x="${sideX(v.d)-6}" y="${(wTop+wBot)/2}" font-size="11" fill="#1e6091" text-anchor="end" font-weight="600">窓</text>`);
+  // 床上高さラベル
+  parts.push(`<text x="${sideX(v.d)+8}" y="${wTop+4}" font-size="10" fill="#444">${v.yHead.toFixed(2)}m</text>`);
+  parts.push(`<text x="${sideX(v.d)+8}" y="${wBot+4}" font-size="10" fill="#444">${v.ySill}m</text>`);
+  // H寸法線 (window height)
+  const hMidY = (wTop + wBot) / 2;
+  parts.push(`<line x1="${sideX(v.d)-22}" y1="${wTop}" x2="${sideX(v.d)-22}" y2="${wBot}" stroke="#1e6091" stroke-width="1"/>`);
+  parts.push(`<line x1="${sideX(v.d)-26}" y1="${wTop}" x2="${sideX(v.d)-18}" y2="${wTop}" stroke="#1e6091" stroke-width="1"/>`);
+  parts.push(`<line x1="${sideX(v.d)-26}" y1="${wBot}" x2="${sideX(v.d)-18}" y2="${wBot}" stroke="#1e6091" stroke-width="1"/>`);
+  parts.push(`<text x="${sideX(v.d)-28}" y="${hMidY+4}" font-size="11" fill="#1e6091" text-anchor="end" font-weight="700">H = ${v.winH} m</text>`);
+  parts.push(`</g>`);
+
+  // === Plan view (bottom) ===
+  parts.push(`<g>`);
+  // background panel
+  parts.push(`<rect x="${tx}" y="${ty}" width="${fullW}" height="${halfH}" fill="#fcfdfe" stroke="#dde3eb" stroke-width="0.6" rx="3"/>`);
+  parts.push(`<text x="${tx+8}" y="${ty+15}" font-size="13" fill="#1d2530" font-weight="700">平面 (上面図)</text>`);
+  // wall line at top of plan view
+  parts.push(`<line x1="${tx+10}" y1="${topY(v.d)}" x2="${tx+fullW-10}" y2="${topY(v.d)}" stroke="#555" stroke-width="1.4"/>`);
+  // window
+  const winX1 = topX(-v.bL);
+  const winX2 = topX(v.bR);
+  parts.push(`<rect x="${Math.min(winX1, winX2)}" y="${topY(v.d)-4}" width="${Math.abs(winX2-winX1)}" height="8" fill="#7cb9e8" stroke="#1e6091" stroke-width="1"/>`);
+  // observer
+  parts.push(`<circle cx="${topX(0)}" cy="${topY(0)}" r="5" fill="#d94c4c" stroke="white" stroke-width="1.5"/>`);
+  // perpendicular foot dashed line
+  parts.push(`<line x1="${topX(0)}" y1="${topY(0)}" x2="${topX(0)}" y2="${topY(v.d)}" stroke="#2563eb" stroke-dasharray="5 3" stroke-width="1"/>`);
+  parts.push(`<circle cx="${topX(0)}" cy="${topY(v.d)}" r="3.5" fill="#2563eb" stroke="white" stroke-width="1"/>`);
+  // sight lines
+  parts.push(`<line x1="${topX(0)}" y1="${topY(0)}" x2="${winX1}" y2="${topY(v.d)}" stroke="#aaa" stroke-dasharray="4 3" stroke-width="0.8"/>`);
+  parts.push(`<line x1="${topX(0)}" y1="${topY(0)}" x2="${winX2}" y2="${topY(v.d)}" stroke="#aaa" stroke-dasharray="4 3" stroke-width="0.8"/>`);
+  // bL, bR dimension lines (above window, slightly offset)
+  const yLbl = topY(v.d) - 14;
+  parts.push(`<line x1="${topX(-v.bL)}" y1="${yLbl}" x2="${topX(0)}" y2="${yLbl}" stroke="#444" stroke-width="1" marker-start="url(#a1L)" marker-end="url(#a1R)"/>`);
+  parts.push(`<line x1="${topX(0)}" y1="${yLbl}" x2="${topX(v.bR)}" y2="${yLbl}" stroke="#444" stroke-width="1" marker-start="url(#a1L)" marker-end="url(#a1R)"/>`);
+  parts.push(`<text x="${(topX(-v.bL) + topX(0))/2}" y="${yLbl-4}" font-size="11" fill="#1e6091" text-anchor="middle" font-weight="700">b_L = ${v.bL} m</text>`);
+  parts.push(`<text x="${(topX(0) + topX(v.bR))/2}" y="${yLbl-4}" font-size="11" fill="#1e6091" text-anchor="middle" font-weight="700">b_R = ${v.bR} m</text>`);
+  // d distance label
+  parts.push(`<text x="${topX(0)+8}" y="${(topY(0) + topY(v.d))/2 + 4}" font-size="11" fill="#2563eb" font-weight="600">d = ${v.d} m</text>`);
+  // observer & foot labels
+  parts.push(`<text x="${topX(0)+10}" y="${topY(0)+5}" font-size="11" fill="#d94c4c" font-weight="700">観測点</text>`);
+  parts.push(`<text x="${topX(0)+8}" y="${topY(v.d)+16}" font-size="10" fill="#2563eb" font-weight="600">垂線の足</text>`);
+  parts.push(`</g>`);
+
+  const defs = `<defs>
+    <marker id="a1R" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#444"/></marker>
+    <marker id="a1L" viewBox="0 0 8 8" refX="2" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8 z" fill="#444"/></marker>
+  </defs>`;
+  svg.innerHTML = defs + parts.join('');
+}
+
+// ===== Yamauchi Chart =====
+// Find H such that U_corner(B, H, 1) == U_target [%], by binary search
+function solveHforU(B, U_target) {
+  if (B <= 0) return null;
+  // Upper limit at H=infinity: U_corner(B, ∞, 1) = (50/π)*atan(B) ; if target exceeds, no solution
+  const Umax = 50/Math.PI * Math.atan(B);
+  if (U_target >= Umax - 1e-6) return null;
+  let lo = 1e-4, hi = 1000;
+  for (let i = 0; i < 80; i++) {
+    const mid = (lo + hi) / 2;
+    if (U_corner(B, mid, 1) < U_target) lo = mid; else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+function drawChart(res) {
+  const svg = $('chart');
+  const W = 460, H = 360;
+  const m = { l: 44, r: 14, t: 12, b: 36 };
+  const plotW = W - m.l - m.r;
+  const plotH = H - m.t - m.b;
+  // Determine display range based on points (auto-extend to fit)
+  let bdMax = 3.0, hdMax = 3.0;
+  if (res && res.parts) {
+    for (const p of res.parts) {
+      if (p.bd_num > bdMax) bdMax = Math.ceil(p.bd_num*1.2);
+      if (p.hd_num > hdMax) hdMax = Math.ceil(p.hd_num*1.2);
+    }
+  }
+  bdMax = Math.max(3, bdMax);
+  hdMax = Math.max(3, hdMax);
+
+  const X = (b) => m.l + (b / bdMax) * plotW;
+  const Y = (h) => m.t + plotH - (h / hdMax) * plotH;
+
+  const out = [];
+
+  // background grid (every 0.5)
+  const step = bdMax <= 3 ? 0.5 : 1;
+  for (let v = 0; v <= bdMax + 1e-9; v += step) {
+    out.push(`<line x1="${X(v)}" y1="${m.t}" x2="${X(v)}" y2="${m.t+plotH}" stroke="#eef2f7" stroke-width="1"/>`);
+  }
+  const stepY = hdMax <= 3 ? 0.5 : 1;
+  for (let v = 0; v <= hdMax + 1e-9; v += stepY) {
+    out.push(`<line x1="${m.l}" y1="${Y(v)}" x2="${m.l+plotW}" y2="${Y(v)}" stroke="#eef2f7" stroke-width="1"/>`);
+  }
+
+  // axes
+  out.push(`<line x1="${m.l}" y1="${m.t+plotH}" x2="${m.l+plotW}" y2="${m.t+plotH}" stroke="#1d2530" stroke-width="1.4"/>`);
+  out.push(`<line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${m.t+plotH}" stroke="#1d2530" stroke-width="1.4"/>`);
+
+  // axis ticks/labels
+  for (let v = 0; v <= bdMax + 1e-9; v += step) {
+    const x = X(v);
+    out.push(`<line x1="${x}" y1="${m.t+plotH}" x2="${x}" y2="${m.t+plotH+4}" stroke="#1d2530" stroke-width="1"/>`);
+    out.push(`<text x="${x}" y="${m.t+plotH+16}" font-size="10" fill="#1d2530" text-anchor="middle">${v.toFixed(v%1===0?0:1)}</text>`);
+  }
+  for (let v = 0; v <= hdMax + 1e-9; v += stepY) {
+    const y = Y(v);
+    out.push(`<line x1="${m.l-4}" y1="${y}" x2="${m.l}" y2="${y}" stroke="#1d2530" stroke-width="1"/>`);
+    out.push(`<text x="${m.l-6}" y="${y+3}" font-size="10" fill="#1d2530" text-anchor="end">${v.toFixed(v%1===0?0:1)}</text>`);
+  }
+  // axis titles
+  out.push(`<text x="${m.l + plotW/2}" y="${H-6}" font-size="11" fill="#1d2530" text-anchor="middle" font-weight="600">b/d (窓幅 / 観測点距離)</text>`);
+  out.push(`<text transform="translate(12, ${m.t + plotH/2}) rotate(-90)" font-size="11" fill="#1d2530" text-anchor="middle" font-weight="600">h/d (窓高さ / 観測点距離)</text>`);
+
+  // iso-U curves
+  const isoUs = [
+    { v: 0.5,  c: '#d94c4c', dash: false },
+    { v: 1.0,  c: '#e89a4c', dash: false },
+    { v: 1.5,  c: '#e8c84c', dash: false },
+    { v: 2.0,  c: '#8cc46e', dash: false },
+    { v: 2.5,  c: '#3aa856', dash: false },
+    { v: 3.0,  c: '#2c8843', dash: true },
+    { v: 5.0,  c: '#1f6b35', dash: true },
+    { v: 10.0, c: '#0e4a23', dash: true },
+  ];
+
+  for (const iso of isoUs) {
+    const pts = [];
+    // sweep B from small to bdMax
+    const N = 80;
+    for (let i = 0; i <= N; i++) {
+      const B = (i / N) * bdMax;
+      const Hv = solveHforU(B, iso.v);
+      if (Hv != null && Hv <= hdMax * 1.05) pts.push([B, Hv]);
+    }
+    if (pts.length < 2) continue;
+    const path = pts.map((p, i) => (i===0?'M':'L') + X(p[0]).toFixed(1) + ',' + Y(Math.min(p[1], hdMax)).toFixed(1)).join(' ');
+    out.push(`<path d="${path}" fill="none" stroke="${iso.c}" stroke-width="${iso.dash?1.0:1.6}" ${iso.dash?'stroke-dasharray="3 3"':''} />`);
+    // label near where curve meets right edge or top
+    const last = pts[pts.length - 1];
+    const lx = X(last[0]), ly = Y(Math.min(last[1], hdMax));
+    out.push(`<rect x="${lx-13}" y="${ly-7}" width="26" height="14" fill="white" stroke="${iso.c}" stroke-width="0.8" rx="2"/>`);
+    out.push(`<text x="${lx}" y="${ly+3}" font-size="9" fill="${iso.c}" text-anchor="middle" font-weight="700">${iso.v}%</text>`);
+  }
+
+  // Plot calculation points
+  if (res && res.parts) {
+    // Update bdMax to fit all (including composite sub-rectangles)
+    let allPts = [];
+    res.parts.forEach((p, i) => {
+      if (p.kind === 'simple') {
+        if (p.bd_num > 0 && p.hd_num > 0) allPts.push({ ...p, label: `区画${p.groupId}` });
+      } else {
+        for (const e of p.elems) {
+          if (e.bd_num > 0 && e.hd_num > 0) allPts.push({ ...e, label: `区画${p.groupId}${e.sign>0?'+':'−'}` });
+        }
+      }
+    });
+
+    allPts.forEach((p, i) => {
+      const bx = Math.min(p.bd_num, bdMax);
+      const hy = Math.min(p.hd_num, hdMax);
+      const cx = X(bx), cy = Y(hy);
+      const fill = p.sign === -1 ? '#d94c4c' : '#2563eb';
+      // crosshair
+      out.push(`<line x1="${cx-8}" y1="${cy}" x2="${cx+8}" y2="${cy}" stroke="#1d2530" stroke-width="1"/>`);
+      out.push(`<line x1="${cx}" y1="${cy-8}" x2="${cx}" y2="${cy+8}" stroke="#1d2530" stroke-width="1"/>`);
+      out.push(`<circle cx="${cx}" cy="${cy}" r="5" fill="${fill}" stroke="white" stroke-width="2"/>`);
+      const lblText = `${p.label}: U=${p.u.toFixed(2)}%`;
+      const labelDx = (cx > m.l + plotW * 0.7) ? -4 : 8;
+      const anchor = labelDx > 0 ? 'start' : 'end';
+      out.push(`<text x="${cx + labelDx}" y="${cy - 8}" font-size="10" fill="#1d2530" text-anchor="${anchor}" font-weight="700">${lblText}</text>`);
+      out.push(`<text x="${cx + labelDx}" y="${cy + 16}" font-size="9" fill="#6b7785" text-anchor="${anchor}">(b/d=${p.bd_num.toFixed(2)}, h/d=${p.hd_num.toFixed(2)})</text>`);
+    });
+
+    // total annotation (top-right corner inside plot)
+    out.push(`<rect x="${m.l + plotW - 110}" y="${m.t + 6}" width="104" height="34" fill="white" stroke="#2563eb" stroke-width="1" rx="3"/>`);
+    out.push(`<text x="${m.l + plotW - 58}" y="${m.t + 19}" font-size="10" fill="#1d2530" text-anchor="middle" font-weight="600">合計 U (積算)</text>`);
+    out.push(`<text x="${m.l + plotW - 58}" y="${m.t + 34}" font-size="14" fill="#2563eb" text-anchor="middle" font-weight="700">${res.total.toFixed(2)} %</text>`);
+  }
+
+  svg.innerHTML = out.join('');
+}
+
+// ===== Bind events =====
+document.querySelectorAll('input[name="winType"]').forEach(el => el.addEventListener('change', updateUI));
+['bL','bR','ySill','winH','d','yEye'].forEach(id => {
+  $(id).addEventListener('input', updateUI);
+});
+
+// 住戸タイプ名の保存と復元 + PDFファイル名連動
+const baseTitle = 'CASBEE 昼光率・立体角投射率 評価ツール';
+function syncDocTitle() {
+  const u = ($('unitType').value || '').trim();
+  document.title = u ? `CASBEE昼光_${u}` : baseTitle;
+}
+try {
+  const saved = localStorage.getItem('casbee_unitType');
+  if (saved) $('unitType').value = saved;
+  $('unitType').addEventListener('input', e => {
+    localStorage.setItem('casbee_unitType', e.target.value);
+    syncDocTitle();
+  });
+  syncDocTitle();
+} catch (e) { /* localStorage unavailable */ }
+
+// Ctrl+P / Cmd+P で印刷ダイアログを明示的に開く (ブラウザ既定動作の補強)
+window.addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'p') {
+    e.preventDefault();
+    window.print();
+  }
+});
+
+updateUI();
+</script>
+
+</body>
+</html>
